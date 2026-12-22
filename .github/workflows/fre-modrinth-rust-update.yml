@@ -64,6 +64,12 @@ jobs:
         with:
           targets: x86_64-pc-windows-msvc
 
+      - name: Set up Python for native build and packaging
+        id: python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@v2
         with:
@@ -84,7 +90,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: scripts/modrinth-fork/fre-rust-runtime
-          key: frelaunch-windows-x64-rust-975c07d9151847e6af13afc4b5ab37b6bbe78ef5-v2
+          key: frelaunch-windows-x64-runtime-py${{ steps.python.outputs.python-version }}-${{ hashFiles('scripts/modrinth-fork/*.py', 'scripts/modrinth-fork/*.rs', 'scripts/modrinth-fork/ci-build-native-engine.ps1', 'vendor/fre-rust-source/**', 'vendor/fre-mixins-source/**') }}
 
       - name: Compile MIT native Rust game only on cache miss
         if: steps.rust-engine-cache.outputs.cache-hit != 'true'
@@ -101,7 +107,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: scripts/modrinth-fork/fre-rust-runtime
-          key: frelaunch-windows-x64-rust-975c07d9151847e6af13afc4b5ab37b6bbe78ef5-v2
+          key: ${{ steps.rust-engine-cache.outputs.cache-primary-key }}
 
       - name: Verify cached or newly compiled Rust game and preparer
         shell: pwsh
@@ -137,7 +143,7 @@ jobs:
       - name: Compile full Vue/Tauri launcher with strict checks and existing update signature
         shell: pwsh
         run: |
-          ./FRE-MODRINTH-LOCAL.ps1 -BuildWindows
+          ./FRE-MODRINTH-LOCAL.ps1 -BuildWindows -PythonExe (Get-Command python -ErrorAction Stop).Source
           if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw 'Vue/Tauri FRE LAUNCH build failed' }
 
       - name: Run Vue in-app content and Rust profile regression tests

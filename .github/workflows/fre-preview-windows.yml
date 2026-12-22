@@ -35,6 +35,12 @@ jobs:
         with:
           targets: x86_64-pc-windows-msvc
 
+      - name: Set up Python for native build and packaging
+        id: python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@v2
         with:
@@ -104,14 +110,14 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: preview-pending
-          key: frelaunch-0514-compiled-nsis-${{ hashFiles('scripts/modrinth-fork/*.ps1', 'vendor/fre-rust-source/FRE-VENDORED-SOURCE.json', 'scripts/modrinth-fork/*.py', 'scripts/modrinth-fork/*.rs', 'scripts/modrinth-fork/*.vue', 'scripts/modrinth-fork/*.ts', 'scripts/modrinth-fork/*.cjs', 'scripts/modrinth-fork/*.json', 'FRE-MODRINTH-LOCAL.ps1', 'update-channel.json') }}
+          key: frelaunch-0517-compiled-nsis-${{ github.sha }}-py${{ steps.python.outputs.python-version }}
 
       - name: Restore pinned native Rust engine if previously compiled
         id: rust-engine-cache
         uses: actions/cache/restore@v4
         with:
           path: scripts/modrinth-fork/fre-rust-runtime
-          key: frelaunch-windows-x64-rust-975c07d9151847e6af13afc4b5ab37b6bbe78ef5-v3
+          key: frelaunch-windows-x64-runtime-py${{ steps.python.outputs.python-version }}-${{ hashFiles('scripts/modrinth-fork/*.py', 'scripts/modrinth-fork/*.rs', 'scripts/modrinth-fork/ci-build-native-engine.ps1', 'vendor/fre-rust-source/**', 'vendor/fre-mixins-source/**') }}
 
       - name: Build MIT-only native game engine
         if: steps.preview-cache.outputs.cache-hit != 'true' && steps.rust-engine-cache.outputs.cache-hit != 'true'
@@ -129,7 +135,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: scripts/modrinth-fork/fre-rust-runtime
-          key: frelaunch-windows-x64-rust-975c07d9151847e6af13afc4b5ab37b6bbe78ef5-v3
+          key: ${{ steps.rust-engine-cache.outputs.cache-primary-key }}
 
       - name: Verify fresh or cached native engine digest and license
         if: steps.preview-cache.outputs.cache-hit != 'true'
@@ -164,7 +170,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          ./FRE-MODRINTH-LOCAL.ps1
+          ./FRE-MODRINTH-LOCAL.ps1 -PythonExe (Get-Command python -ErrorAction Stop).Source
           if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw 'Source generation failed' }
           Push-Location FRE-Modrinth-Source
           try {
@@ -231,7 +237,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: preview-pending
-          key: frelaunch-0514-compiled-nsis-${{ hashFiles('scripts/modrinth-fork/*.ps1', 'vendor/fre-rust-source/FRE-VENDORED-SOURCE.json', 'scripts/modrinth-fork/*.py', 'scripts/modrinth-fork/*.rs', 'scripts/modrinth-fork/*.vue', 'scripts/modrinth-fork/*.ts', 'scripts/modrinth-fork/*.cjs', 'scripts/modrinth-fork/*.json', 'FRE-MODRINTH-LOCAL.ps1', 'update-channel.json') }}
+          key: ${{ steps.preview-cache.outputs.cache-primary-key }}
 
       - name: Verify compiled preview cache and check file integrity
         shell: pwsh
